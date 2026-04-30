@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Lead Finder</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f9f9f8;
+    --surface: #ffffff;
+    --border: #e5e5e3;
+    --border-light: #f0f0ee;
+    --text: #1a1a18;
+    --muted: #6b6b69;
+    --hint: #9b9b99;
+    --accent: #1a1a18;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .container { max-width: 720px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+  .header { margin-bottom: 2rem; }
+  .header h1 { font-size: 22px; font-weight: 600; letter-spacing: -.3px; }
+  .header p { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 12px; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  @media(max-width: 520px) { .form-grid, .form-grid-3 { grid-template-columns: 1fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; font-weight: 500; color: var(--muted); }
+  input, select { font-size: 14px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); width: 100%; transition: border-color .15s; font-family: inherit; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  input::placeholder { color: var(--hint); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 18px; font-size: 14px; font-weight: 500; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: background .15s, opacity .15s; white-space: nowrap; font-family: inherit; }
+  .btn:hover { background: var(--bg); }
+  .btn-primary { background: var(--accent); color: #fff; border-color: transparent; }
+  .btn-primary:hover { opacity: .88; }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-danger { color: #a32d2d; border-color: #f7c1c1; }
+  .btn-danger:hover { background: #fcebeb; }
+
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loader-block { text-align: center; padding: 3rem 1rem; }
+  .loader-block .big-spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 1rem; }
+  .loader-block p { font-size: 14px; color: var(--muted); line-height: 1.7; }
+  .loader-block strong { color: var(--text); }
+
+  .error-box { background: #fcebeb; border: 1px solid #f7c1c1; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px; color: #791f1f; margin-bottom: 12px; display: none; }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+  .chip-label { font-size: 13px; color: var(--muted); }
+  .chip { padding: 5px 14px; font-size: 12px; border-radius: 99px; border: 1px solid var(--border); cursor: pointer; background: var(--surface); color: var(--muted); transition: all .15s; font-family: inherit; }
+  .chip.on { background: var(--accent); color: #fff; border-color: transparent; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; text-align: center; }
+  .stat-n { font-size: 26px; font-weight: 600; letter-spacing: -.5px; }
+  .stat-l { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+  .lead-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 10px; }
+  .lead-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .lead-name { font-size: 15px; font-weight: 600; }
+  .lead-cat { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 99px; font-weight: 500; }
+  .b-none { background: #fcebeb; color: #791f1f; }
+  .b-bad { background: #faeeda; color: #633806; }
+  .b-ok { background: #eaf3de; color: #27500a; }
+  .b-star { background: #f5f5f3; color: #6b6b69; }
+
+  .lead-details { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 13px; color: var(--muted); }
+  .lead-details span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lead-details a { color: #185fa5; text-decoration: none; }
+  .lead-details a:hover { text-decoration: underline; }
+
+  .lead-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--border-light); padding-top: 12px; }
+
+  .msg-box { margin-top: 12px; background: #f9f9f8; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font-size: 13px; line-height: 1.65; white-space: pre-wrap; color: var(--text); }
+  .msg-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .msg-label { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .copied-flash { font-size: 12px; color: #27500a; font-weight: 500; display: none; }
+
+  .empty-state { text-align: center; padding: 3rem 1rem; color: var(--muted); font-size: 14px; line-height: 1.9; }
+
+  .export-row { margin-top: 1rem; display: flex; justify-content: flex-end; }
+
+  .tip { font-size: 13px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 1rem; line-height: 1.6; }
+  .tip strong { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>Lead Finder</h1>
+    <p>Find local businesses with no or bad websites — reach out and win clients</p>
+  </div>
+
+  <div class="tip">
+    <strong>How it works:</strong> Enter a business type and area → the app searches Google Maps → finds businesses with no website or an outdated one → generates a personalised outreach message for each one.
+  </div>
+
+  <div class="card">
+    <div class="form-grid">
+      <div class="field">
+        <label>Business type</label>
+        <input id="category" placeholder="e.g. salon, clinic, restaurant" value="salon"/>
+      </div>
+      <div class="field">
+        <label>Location</label>
+        <input id="location" placeholder="e.g. Lekki, Lagos" value="Lekki, Lagos"/>
+      </div>
+    </div>
+    <div class="form-grid-3">
+      <div class="field">
+        <label>Max results</label>
+        <select id="maxResults">
+          <option value="10">10 results</option>
+          <option value="20" selected>20 results</option>
+          <option value="40">40 results</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Minimum rating</label>
+        <select id="minRating">
+          <option value="0">Any rating</option>
+          <option value="3.5" selected>3.5+ stars</option>
+          <option value="4">4+ stars</option>
+        </select>
+      </div>
+      <div class="field" style="justify-content: flex-end;">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" id="searchBtn" onclick="doSearch()">
+          <span id="btn-text">Search Google Maps</span>
+          <span class="spinner" id="btn-spinner" style="display:none"></span>
+        </button>
+      </div>
+    </div>
+    <div class="error-box" id="err-box"></div>
+  </div>
+
+  <div id="results-section" style="display:none">
+    <div class="chips" id="chips">
+      <span class="chip-label">Filter:</span>
+      <div class="chip on" onclick="setFilter('all', this)">All</div>
+      <div class="chip" onclick="setFilter('none', this)">No website</div>
+      <div class="chip" onclick="setFilter('bad', this)">Outdated website</div>
+      <div class="chip" onclick="setFilter('ok', this)">Has website</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-n" id="s-total">0</div><div class="stat-l">Leads found</div></div>
+      <div class="stat"><div class="stat-n" id="s-noweb">0</div><div class="stat-l">No website</div></div>
+      <div class="stat"><div class="stat-n" id="s-badweb">0</div><div class="stat-l">Outdated website</div></div>
+    </div>
+
+    <div id="leads-container"></div>
+
+    <div class="export-row">
+      <button class="btn" onclick="exportCSV()">Export as CSV</button>
+    </div>
+  </div>
+
+  <div id="loader-section" style="display:none">
+    <div class="loader-block">
+      <div class="big-spinner"></div>
+      <p>Searching Google Maps for <strong id="loader-query"></strong>...<br>This usually takes 30–90 seconds. Please wait.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let allLeads = [];
+  let activeFilter = 'all';
+  let openMsg = {};
+
+  function classifyWebsite(url) {
+    if (!url) return 'none';
+    const u = url.toLowerCase();
+    if (u.includes('facebook.com') || u.includes('instagram.com') || u.includes('blogspot') ||
+        u.includes('wordpress.com') || u.includes('wix.com') || u.includes('weebly') ||
+        u.includes('jimdo') || u.includes('linktr.ee') || u.includes('wa.me') ||
+        u.includes('twitter.com') || u.includes('tiktok.com')) return 'bad';
+    return 'ok';
+  }
+
+  function starsDisplay(n) {
+    if (!n) return 'No rating';
+    const f = Math.floor(n);
+    let s = '';
+    for (let i = 0; i < 5; i++) s += i < f ? '★' : '☆';
+    return s + ' ' + parseFloat(n).toFixed(1);
+  }
+
+  function setFilter(f, el) {
+    activeFilter = f;
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+    el.classList.add('on');
+    renderLeads();
+  }
+
+  function getFiltered() {
+    return allLeads.filter(l => {
+      if (activeFilter === 'none') return l.webType === 'none';
+      if (activeFilter === 'bad') return l.webType === 'bad';
+      if (activeFilter === 'ok') return l.webType === 'ok';
+      return true;
+    });
+  }
+
+  function generateMessage(lead, type) {
+    const loc = document.getElementById('location').value || 'Lagos';
+    const webLine = lead.webType === 'none'
+      ? `I noticed that ${lead.name} doesn't have a website yet — and you're likely missing customers who search Google every day for exactly what you offer.`
+      : `I came across ${lead.name} online and I think your web presence could be doing a lot more work for your business.`;
+
+    if (type === 'whatsapp') {
+      return `Hi, good day! 👋\n\nI hope this message meets you well.\n\nMy name is [Your Name] and I help local businesses in ${loc} build professional websites that attract real customers.\n\n${webLine}\n\nI'd love to build you a clean, fast, mobile-friendly website that shows up on Google when people search for your services.\n\nHere's my offer — and I think it's fair:\n✅ I build the website first\n✅ You review it and decide\n✅ You only pay if you love it. No love? No charge.\n\nNo risk on your side at all.\n\nWould you be open to a quick 5-minute call this week?\n\nBest regards,\n[Your Name]\n[Your Phone Number]`;
+    }
+
+    return `Subject: A website idea for ${lead.name} — no upfront cost\n\nHello,\n\nMy name is [Your Name], and I'm a web designer based in ${loc}.\n\n${webLine}\n\nI build clean, professional, mobile-friendly websites for local businesses — sites that actually rank on Google and bring in customers, not just look good.\n\nI'd like to make you an offer:\n• I design and build your website first\n• You see the finished product before paying anything\n• If you love it, we move forward. If not, you walk away — no questions asked\n\nThere is zero financial risk on your end.\n\nI'd love to put together a quick mockup of what your site could look like. Would you be open to a short call this week?\n\nWarm regards,\n[Your Name]\n[Your Email Address]\n[Your Phone Number]`;
+  }
+
+  function toggleMsg(id, type) {
+    const box = document.getElementById('msg-' + id);
+    if (openMsg[id] === type) {
+      box.style.display = 'none';
+      openMsg[id] = null;
+      return;
+    }
+    openMsg[id] = type;
+    const lead = allLeads.find(l => l.id === id);
+    const msg = generateMessage(lead, type);
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div class="msg-header">
+        <span class="msg-label">${type === 'whatsapp' ? 'WhatsApp message' : 'Email draft'}</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="copied-flash" id="flash-${id}">Copied!</span>
+          <button class="btn btn-sm" onclick="copyMsg(${id}, '${type}')">Copy</button>
+        </div>
+      </div>
+      <div id="msg-text-${id}">${msg}</div>`;
+  }
+
+  function copyMsg(id, type) {
+    const lead = allLeads.find(l => l.id === id);
+    const text = generateMessage(lead, type);
+    navigator.clipboard.writeText(text).then(() => {
+      const flash = document.getElementById('flash-' + id);
+      if (flash) { flash.style.display = 'inline'; setTimeout(() => flash.style.display = 'none', 2000); }
+    }).catch(() => {});
+  }
+
+  function renderLeads() {
+    const filtered = getFiltered();
+    const container = document.getElementById('leads-container');
+    if (!filtered.length) {
+      container.innerHTML = '<div class="empty-state">No leads match this filter.</div>';
+      return;
+    }
+
+    container.innerHTML = filtered.map(l => {
+      const wb = l.webType === 'none'
+        ? '<span class="badge b-none">No website</span>'
+        : l.webType === 'bad'
+        ? '<span class="badge b-bad">Outdated website</span>'
+        : '<span class="badge b-ok">Has website</span>';
+
+      const webDetail = l.website
+        ? `<span>🌐 <a href="${l.website}" target="_blank">${l.website.replace(/^https?:\/\//, '').slice(0, 30)}</a></span>`
+        : '<span style="color:#a32d2d">🌐 No website found</span>';
+
+      return `<div class="lead-card">
+        <div class="lead-top">
+          <div>
+            <div class="lead-name">${l.name}</div>
+            <div class="lead-cat">${l.category || ''}</div>
+            <div class="badges">
+              ${l.stars ? `<span class="badge b-star">${starsDisplay(l.stars)}${l.reviews ? ' (' + l.reviews + ' reviews)' : ''}</span>` : ''}
+              ${wb}
+            </div>
+          </div>
+          <a href="${l.mapsUrl}" target="_blank" style="font-size:12px;color:#185fa5;text-decoration:none;flex-shrink:0;white-space:nowrap">View on Maps ↗</a>
+        </div>
+        <div class="lead-details">
+          <span>📍 ${l.address || 'Address not listed'}</span>
+          <span>📞 ${l.phone || 'No phone listed'}</span>
+          ${webDetail}
+          <span>⭐ ${l.reviews || 0} reviews</span>
+        </div>
+        <div class="lead-actions">
+          <button class="btn btn-sm" onclick="toggleMsg(${l.id}, 'email')">Email draft</button>
+          <button class="btn btn-sm" onclick="toggleMsg(${l.id}, 'whatsapp')">WhatsApp message</button>
+        </div>
+        <div class="msg-box" id="msg-${l.id}" style="display:none"></div>
+      </div>`;
+    }).join('');
+  }
+
+  function updateStats() {
+    document.getElementById('s-total').textContent = allLeads.length;
+    document.getElementById('s-noweb').textContent = allLeads.filter(l => l.webType === 'none').length;
+    document.getElementById('s-badweb').textContent = allLeads.filter(l => l.webType === 'bad').length;
+  }
+
+  function showError(msg) {
+    const b = document.getElementById('err-box');
+    b.textContent = msg;
+    b.style.display = 'block';
+  }
+
+  function hideError() {
+    document.getElementById('err-box').style.display = 'none';
+  }
+
+  async function doSearch() {
+    const category = document.getElementById('category').value.trim();
+    const location = document.getElementById('location').value.trim();
+    const maxResults = document.getElementById('maxResults').value;
+    const minRating = document.getElementById('minRating').value;
+
+    if (!category || !location) {
+      showError('Please enter both a business type and a location.');
+      return;
+    }
+
+    hideError();
+    openMsg = {};
+    activeFilter = 'all';
+    document.querySelectorAll('.chip').forEach((c, i) => c.classList.toggle('on', i === 0));
+
+    const btn = document.getElementById('searchBtn');
+    const btnText = document.getElementById('btn-text');
+    const btnSpinner = document.getElementById('btn-spinner');
+    btn.disabled = true;
+    btnText.textContent = 'Searching...';
+    btnSpinner.style.display = 'inline-block';
+
+    document.getElementById('results-section').style.display = 'none';
+    document.getElementById('loader-section').style.display = 'block';
+    document.getElementById('loader-query').textContent = `${category} in ${location}`;
+
+    try {
+      const res = await fetch('http://localhost:3000/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, location, maxResults, minRating })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Server error');
+
+      allLeads = data.leads.map((l, i) => ({
+        ...l,
+        id: i,
+        webType: classifyWebsite(l.website)
+      }));
+
+      document.getElementById('loader-section').style.display = 'none';
+      document.getElementById('results-section').style.display = 'block';
+      updateStats();
+      renderLeads();
+
+    } catch (err) {
+      document.getElementById('loader-section').style.display = 'none';
+      showError('Error: ' + err.message + '. Make sure the server is running on port 3000.');
+    }
+
+    btn.disabled = false;
+    btnText.textContent = 'Search Google Maps';
+    btnSpinner.style.display = 'none';
+  }
+
+  function exportCSV() {
+    const rows = [['Name', 'Category', 'Stars', 'Reviews', 'Phone', 'Address', 'Website', 'Website Status', 'Maps Link']];
+    allLeads.forEach(l => rows.push([
+      l.name, l.category || '', l.stars || '', l.reviews || '',
+      l.phone || '', l.address || '', l.website || 'None', l.webType, l.mapsUrl
+    ]));
+    const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'leads.csv';
+    a.click();
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.target.id === 'category' || e.target.id === 'location')) doSearch();
+  });
+</script>
+</body>
+</html>
